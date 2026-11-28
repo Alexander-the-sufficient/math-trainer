@@ -5,7 +5,7 @@ import { present } from '../../core/question.ts';
 import type { Digit, RoundSession } from '../../core/session.ts';
 import { Keypad } from '../components/Keypad.tsx';
 import { MethodChain } from '../components/MethodChain.tsx';
-import { eventTime, fmtSec } from '../time.ts';
+import { eventTime } from '../time.ts';
 
 /** Ignore a Continue press this soon after the hint appears, so a trailing tap does not skip it. */
 const HINT_GUARD_MS = 400;
@@ -112,7 +112,7 @@ export function Game({ run, onFinish, onAbort }: { run: Run; onFinish: (run: Run
           <div className="hint-card" role="dialog" aria-label="Method hint">
             <div className="hint-head">
               <span className="chip">{tagInfo(bestMethod(hint.q).tag).label}</span>
-              <span className="hint-time">{fmtSec(hint.ms)} · clock stopped</span>
+              <span className="hint-time">No answer in {Math.round(hint.ms / 1000)} s · clock stopped</span>
             </div>
             <div className="hint-q">
               {present(hint.q).text} = {present(hint.q).answer}

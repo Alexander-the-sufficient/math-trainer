@@ -144,35 +144,47 @@ describe('round engine', () => {
     expect(st.answered).toHaveLength(1);
   });
 
-  test('standard rounds never show hints, even after a slow answer', () => {
+  test('standard rounds never show hints, however long a question stays open', () => {
     const s = session({ hintAfterMs: null });
-    type(s, '86', 30_000);
+    s.tick(30_000);
     expect(s.getSnapshot().phase).toBe('running');
+    type(s, '86', 30_000);
+    expect(s.getSnapshot().answered).toEqual([{ q: Q1, ms: 30_000, errors: 0 }]);
   });
 
   describe('drill hint', () => {
-    test('is not shown at exactly the threshold', () => {
+    test('an answer just before the threshold is a normal answer', () => {
       const s = session({ hintAfterMs: 10_000 });
-      type(s, '86', 10_000);
-      expect(s.getSnapshot().phase).toBe('running');
+      s.tick(9_999);
+      type(s, '86', 9_999);
+      const st = s.getSnapshot();
+      expect(st.phase).toBe('running');
+      expect(st.answered).toEqual([{ q: Q1, ms: 9_999, errors: 0 }]);
+      expect(st.score).toBe(1);
     });
 
-    test('after a slow answer: clock stopped, digits ignored, next question timed from dismissal', () => {
+    test('appears once a question is unanswered for 10 s: clock stopped, digits ignored, next question timed from dismissal', () => {
       const s = session({ hintAfterMs: 10_000 });
-      type(s, '86', 10_001);
+      s.press('8', 3_000);
+      s.tick(9_999);
+      expect(s.getSnapshot().phase).toBe('running');
+
+      // the timer notices 50 ms late; the hint still counts from when it was due
+      s.tick(10_050);
       let st = s.getSnapshot();
       expect(st.phase).toBe('hint');
-      expect(st.hint).toEqual({ q: Q1, ms: 10_001, errors: 0 });
-      expect(st.score).toBe(1);
-      expect(st.answered).toHaveLength(1);
-      const secondsAtHint = st.secondsLeft;
+      expect(st.hint).toEqual({ q: Q1, ms: 10_000, errors: 0, hinted: true });
+      expect(st.answered).toEqual([{ q: Q1, ms: 10_000, errors: 0, hinted: true }]);
+      expect(st.score).toBe(0);
+      expect(st.input).toBe('');
+      expect(st.secondsLeft).toBe(110);
 
       // the clock does not move while the hint is up, however long it stays
       s.tick(500_000);
-      s.press('7', 500_000);
+      s.press('6', 500_000);
       st = s.getSnapshot();
       expect(st.phase).toBe('hint');
-      expect(st.secondsLeft).toBe(secondsAtHint);
+      expect(st.secondsLeft).toBe(110);
       expect(st.input).toBe('');
 
       s.dismissHint(600_000);
@@ -181,14 +193,59 @@ describe('round engine', () => {
       expect(st.hint).toBeNull();
       expect(st.questionText).toBe('9 × 78');
 
+      // 120000 − 10000 = 110000 ms were left when the hint was due; they resume from the dismissal
+      expect(st.secondsLeft).toBe(110);
       type(s, '702', 601_000);
-      expect(s.getSnapshot().answered[1].ms).toBe(1000);
+      st = s.getSnapshot();
+      expect(st.answered[1]).toEqual({ q: Q2, ms: 1000, errors: 0 });
+      expect(st.secondsLeft).toBe(109);
+    });
 
-      // remaining time was 120000 − 10001 = 109999 ms at the hint
-      s.tick(600_000 + 109_998);
+    test('the threshold counts from each new question', () => {
+      const s = session({ hintAfterMs: 10_000 });
+      type(s, '86', 8_000);
+      s.tick(17_999);
       expect(s.getSnapshot().phase).toBe('running');
-      s.tick(600_000 + 109_999);
+      s.tick(18_000);
+      expect(s.getSnapshot().hint?.q).toEqual(Q2);
+    });
+
+    test('a keystroke at or after the threshold shows the hint and is ignored', () => {
+      const s = session({ hintAfterMs: 10_000 });
+      s.press('9', 1_000); // wrong digit: counted
+      s.press('clear', 2_000);
+      s.press('8', 3_000);
+      s.press('6', 10_000); // would complete the answer, but too late
+      const st = s.getSnapshot();
+      expect(st.phase).toBe('hint');
+      expect(st.hint).toEqual({ q: Q1, ms: 10_000, errors: 1, hinted: true });
+      expect(st.score).toBe(0);
+    });
+
+    test('the round deadline wins when it comes first', () => {
+      const s = session({ hintAfterMs: 10_000, durationMs: 5_000 });
+      s.tick(5_000);
+      const st = s.getSnapshot();
+      expect(st.phase).toBe('done');
+      expect(st.answered).toHaveLength(0);
+    });
+
+    test('a hint due before the deadline is shown even if the timer only notices after the deadline', () => {
+      const s = session({ hintAfterMs: 10_000, durationMs: 12_000 });
+      s.tick(13_000);
+      expect(s.getSnapshot().phase).toBe('hint');
+      s.dismissHint(20_000);
+      s.tick(21_999);
+      expect(s.getSnapshot().phase).toBe('running');
+      s.tick(22_000);
       expect(s.getSnapshot().phase).toBe('done');
+    });
+
+    test('buildRound stores an unanswered question at the threshold time', () => {
+      const s = session({ hintAfterMs: 10_000 });
+      s.tick(10_000);
+      const r = buildRound({ id: 'r1', startedAt: 0, deviceId: 'dev1', mode: 'd', answered: s.getSnapshot().answered });
+      expect(r.a).toEqual([[0, 47, 39, 10_000, 0]]);
     });
   });
 

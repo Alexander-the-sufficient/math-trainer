@@ -11,6 +11,8 @@ export interface AnsweredQuestion {
   readonly q: Question;
   readonly ms: number;
   readonly errors: number;
+  /** drills only: not answered in time, so the hint showed the answer; ms is the hint threshold */
+  readonly hinted?: true;
 }
 
 export interface SessionState {
@@ -21,7 +23,7 @@ export interface SessionState {
   readonly score: number;
   readonly secondsLeft: number;
   readonly answered: readonly AnsweredQuestion[];
-  /** the slow drill answer whose method is being shown (phase 'hint') */
+  /** the unanswered drill question whose method is being shown (phase 'hint') */
   readonly hint: AnsweredQuestion | null;
   /** true when the round was left early; such rounds are never saved */
   readonly aborted: boolean;
@@ -30,7 +32,7 @@ export interface SessionState {
 export interface SessionOptions {
   readonly source: QuestionSource;
   readonly durationMs?: number;
-  /** drills only: stop the clock and show the method after answers strictly slower than this */
+  /** drills only: once a question has gone unanswered this long, stop the clock and show its method */
   readonly hintAfterMs?: number | null;
 }
 
@@ -83,10 +85,7 @@ export class RoundSession {
 
   press(key: Key, t: number): void {
     if (this.state.phase !== 'running') return;
-    if (t >= this.deadline) {
-      this.finish();
-      return;
-    }
+    if (this.advanceClock(t)) return;
     const { input } = this.state;
     if (key === 'back') {
       if (input) this.set({ input: input.slice(0, -1) });
@@ -111,24 +110,18 @@ export class RoundSession {
       ms: Math.max(0, Math.round(t - this.questionStart)),
       errors: this.errors,
     };
-    const answered = [...this.state.answered, done];
-    const score = this.state.score + 1;
-
-    if (this.hintAfterMs !== null && done.ms > this.hintAfterMs) {
-      this.frozenRemaining = this.deadline - t;
-      this.set({ phase: 'hint', hint: done, answered, score, input: '' });
-      return;
-    }
-    this.set({ answered, score, ...this.nextQuestion(t), secondsLeft: this.secondsAt(t) });
+    this.set({
+      answered: [...this.state.answered, done],
+      score: this.state.score + 1,
+      ...this.nextQuestion(t),
+      secondsLeft: this.secondsAt(t),
+    });
   }
 
-  /** Called by the UI timer. Ends the round at the deadline. */
+  /** Called by the UI timer. Ends the round at the deadline and, in drills, shows the hint when it is due. */
   tick(t: number): void {
     if (this.state.phase !== 'running') return;
-    if (t >= this.deadline) {
-      this.finish();
-      return;
-    }
+    if (this.advanceClock(t)) return;
     const secondsLeft = this.secondsAt(t);
     if (secondsLeft !== this.state.secondsLeft) this.set({ secondsLeft });
   }
@@ -144,6 +137,36 @@ export class RoundSession {
   abort(): void {
     if (this.state.phase === 'done') return;
     this.set({ phase: 'done', aborted: true, hint: null });
+  }
+
+  /**
+   * Applies whichever comes first and has passed by `t`: the round deadline or the drill hint.
+   * Returns true when the round left the running phase.
+   */
+  private advanceClock(t: number): boolean {
+    const hintAt = this.hintAfterMs === null ? Infinity : this.questionStart + this.hintAfterMs;
+    if (this.deadline <= hintAt) {
+      if (t < this.deadline) return false;
+      this.finish();
+      return true;
+    }
+    if (t < hintAt) return false;
+    this.showHint(hintAt);
+    return true;
+  }
+
+  /** The question went unanswered for hintAfterMs: log it at that time and show its method. */
+  private showHint(at: number): void {
+    const missed: AnsweredQuestion = { q: this.state.question!, ms: this.hintAfterMs!, errors: this.errors, hinted: true };
+    // Timed from when the hint was due, not when the timer noticed, so the round stays exactly 120 s.
+    this.frozenRemaining = this.deadline - at;
+    this.set({
+      phase: 'hint',
+      hint: missed,
+      answered: [...this.state.answered, missed],
+      input: '',
+      secondsLeft: this.secondsAt(at),
+    });
   }
 
   private finish(): void {

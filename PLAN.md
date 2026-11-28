@@ -243,7 +243,7 @@ Computed from the in-memory rounds, all devices and both modes together, ordered
 
 - **Which types**: by default the 3 ranked types with the highest average. The owner can instead pick any types by hand on the Stats screen, ranked or not. The default needs 3 ranked types; a hand-picked drill works from the first day.
 - **Questions**: pick one of the chosen types uniformly, then a question uniformly from that type's list; reject anything asked in the last 5 questions.
-- **Hint after a slow answer**: when a drill answer takes more than 10000 ms (separate from the 5000 ms review flag), the engine enters phase `hint`: the clock stops and a card shows the question, the answer and the method. Space, Enter or a tap on Continue resumes with the next question; digit keys do nothing. The slow answer is logged as usual, and the stopped time does not count against the 120 s.
+- **Hint when stuck**: when a drill question is still unanswered 10000 ms after it appeared (separate from the 5000 ms review flag), the engine enters phase `hint`: the clock stops and a card shows the question, the answer and the method. A keystroke at or after that moment is ignored. Space, Enter or a tap on Continue resumes with the next question; digit keys do nothing. The question is logged with 10000 ms and its wrong-digit count (so stuck questions weigh on that type's average) but does not add to the score; the review marks it "no answer · hint". The stopped time does not count against the 120 s.
 - Otherwise identical to a standard round: 120 s, same screen, same review, saved with `mode: 'd'`. Standard rounds never show hints.
 
 ### 6.5 Sync
@@ -327,14 +327,14 @@ Finish each phase, including its checks, before the next. `npm run typecheck`, `
 - a seeded generator test shows each operation near 25%, operands in range, no immediate repeats.
 
 **Phase 2: round engine, store, stats** (`session`, `store`, `stats`).
-*Done when* tests with explicit timestamps cover: auto-advance on the completing keystroke, backspace and clear, the 5-digit cap, per-question times that are keystroke-to-keystroke, `errors` counting, the round ending at the deadline with the open question dropped, abort saving nothing, the drill source emitting only the selected types, the hint phase (entered only in drills and only after an answer over 10 s, clock stopped, digits ignored, next question timed from the dismissal), the latest-20 average, the 3-answer ranking threshold, the trend, default drill selection, and best/last-10/score history from standard rounds only.
+*Done when* tests with explicit timestamps cover: auto-advance on the completing keystroke, backspace and clear, the 5-digit cap, per-question times that are keystroke-to-keystroke, `errors` counting, the round ending at the deadline with the open question dropped, abort saving nothing, the drill source emitting only the selected types, the hint phase (entered only in drills, once a question has been unanswered for 10 s, clock stopped, digits ignored, next question timed from the dismissal), the latest-20 average, the 3-answer ranking threshold, the trend, default drill selection, and best/last-10/score history from standard rounds only.
 
 **Phase 3: screens** (Home, Game, Review, Stats, Drill start).
 *Done when,* in a real browser (follow the owner's frontend verification instructions; use `?dur=15`):
 - a full round can be played with the keyboard at desktop size and with the keypad at the mobile preset, with no console errors;
 - the review is slowest first, flags rows over 5 s, shows the engine's chains, and marks a row where a wrong digit was typed on purpose;
 - rounds survive a reload, the stats table and the score chart fill in;
-- a drill started from Home and one started from hand-picked rows on Stats each ask only their chosen types, and after a deliberately slow answer the hint card appears and the seconds-left display does not move until it is dismissed.
+- a drill started from Home and one started from hand-picked rows on Stats each ask only their chosen types, and when a question is left unanswered the hint card appears at 10 s and the seconds-left display does not move until it is dismissed.
 
 **Phase 4: sync** (`sync.ts`, Sync screen, Home status line).
 *Done when* tests against an in-memory fake of the three GitHub endpoints cover: first sync into an empty repository, two devices exchanging rounds in both directions, no duplicates when a pass is repeated, unchanged files not being re-downloaded, rounds played offline uploading later, history uploading when sync is connected after many rounds, a month boundary, a rejected push being retried once, and 401/404 surfacing the right message without losing local data.

@@ -52,11 +52,12 @@ export function Review({
     [answered],
   );
   const flagged = rows.filter((r) => r.ms > FLAG_MS).length;
+  const score = answered.filter((a) => !a.hinted).length;
 
   return (
     <div className="screen scroll review">
       <header className="review-head">
-        <div className="big-number">{answered.length}</div>
+        <div className="big-number">{score}</div>
         <div className="muted">
           {mode === 'd' ? 'drill score' : 'score'} · {flagged} over {FLAG_MS / 1000} s
         </div>
@@ -78,7 +79,13 @@ export function Review({
                 </div>
                 <div className="review-meta">
                   <span className="chip">{tagInfo(r.method.tag).label}</span>
-                  {slow && <span className="badge badge-slow">slow</span>}
+                  {r.hinted ? (
+                    <span className="badge badge-slow" title="Not answered in time; the hint showed the answer">
+                      no answer · hint
+                    </span>
+                  ) : (
+                    slow && <span className="badge badge-slow">slow</span>
+                  )}
                   {r.errors > 0 && (
                     <span className="badge badge-error" title="A wrong digit was typed">
                       ✗ mistake

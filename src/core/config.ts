@@ -12,7 +12,7 @@ export const RANGES: Record<Op, { a: [number, number]; b: [number, number] }> = 
 export const ROUND_MS = 120_000;
 /** Review highlights answers strictly slower than this. */
 export const FLAG_MS = 5_000;
-/** Drills stop the clock and show the method after answers strictly slower than this. */
+/** In drills, a question still unanswered after this long stops the clock and shows its method. */
 export const HINT_MS = 10_000;
 /** Longest answer that can be typed. */
 export const MAX_INPUT_DIGITS = 5;

@@ -32,6 +32,8 @@ After the first visit the app works offline. Updates are picked up automatically
 - Home: Enter or Space starts a round.
 - Round: digits, Backspace, Delete clears, Escape leaves (the round is discarded).
 - Drill hint: Space or Enter continues.
+
+In a drill, a question still unanswered after 10 seconds stops the clock and shows the answer and the method. It counts as 10 s for that type's average but not toward the score. Normal rounds never show hints.
 - Review: Enter plays again, Escape goes home.
 
 On a phone the on-screen keypad is used instead.
