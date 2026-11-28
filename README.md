@@ -25,7 +25,7 @@ The app is hosted at **https://alexander-the-sufficient.github.io/math-trainer/*
 - **iPhone:** open the URL in Safari → Share → Add to Home Screen. Always start it from the home-screen icon: the installed app keeps its own storage, and Safari can clear a normal tab's storage after seven days without a visit.
 - **Mac:** Safari → File → Add to Dock, or in Chrome use the install icon in the address bar. Or just use it in a browser tab.
 
-After the first visit the app works offline. Updates are picked up automatically the next time it is opened online.
+After the first visit the app works offline. A new version is downloaded in the background the next time the app is opened online and runs from the launch after that. On iPhone, close the app from the app switcher and open it again.
 
 ## Keys
 
